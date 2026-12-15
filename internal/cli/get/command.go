@@ -2,6 +2,9 @@ package get
 
 import (
 	"fmt"
+	"slices"
+	"strings"
+
 	"pedrohenrique/keymanager/internal/vault"
 
 	"github.com/atotto/clipboard"
@@ -9,7 +12,29 @@ import (
 )
 
 func CreateGetCommand() *cobra.Command {
-	return newCommand(vault.Load, clipboard.WriteAll)
+	cmd := newCommand(vault.Load, clipboard.WriteAll)
+	cmd.ValidArgsFunction = completeServices(vault.ListServices)
+	return cmd
+}
+
+func completeServices(listServices func() ([]string, error)) cobra.CompletionFunc {
+	return func(_ *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		if len(args) != 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		services, err := listServices()
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		var matches []string
+		for _, service := range services {
+			if strings.HasPrefix(service, prefix) {
+				matches = append(matches, service)
+			}
+		}
+		slices.Sort(matches)
+		return matches, cobra.ShellCompDirectiveNoFileComp
+	}
 }
 
 func newCommand(load func(string) (vault.Credential, error), copyPassword func(string) error) *cobra.Command {

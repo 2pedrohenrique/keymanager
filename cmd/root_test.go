@@ -27,7 +27,7 @@ func TestRootCommand(t *testing.T) {
 			if err := root.Execute(); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(output.String(), tt.want) || strings.Contains(output.String(), "completion") {
+			if !strings.Contains(output.String(), tt.want) {
 				t.Fatalf("unexpected help output: %s", output.String())
 			}
 		})

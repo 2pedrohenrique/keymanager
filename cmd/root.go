@@ -15,9 +15,6 @@ func CreateRoot() *cobra.Command {
 		Use:   "kmng",
 		Short: "Cli tool for managing passwords",
 		Long:  "A Cli tool for managing passwords locally using keyring",
-		CompletionOptions: cobra.CompletionOptions{
-			DisableDefaultCmd: true,
-		},
 	}
 
 	root.AddCommand(

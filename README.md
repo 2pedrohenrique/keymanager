@@ -40,6 +40,18 @@ Use `--session` with `set` to attach an optional URL or session value. It is dis
 kmng set example --user alice --session https://example.com
 ```
 
+## Bash completion
+
+Install the completion script if you use Bash with `bash-completion`:
+
+```sh
+completion_dir="${BASH_COMPLETION_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion}/completions"
+mkdir -p "$completion_dir"
+kmng completion bash > "$completion_dir/kmng"
+```
+
+In a new terminal, type `kmng get` followed by the start of a saved service name and press Tab. To cycle through matches with repeated Tab presses, run `bind 'TAB: menu-complete'`. This changes Tab behavior for the entire Bash session.
+
 ## Run the tests
 
 ```sh
