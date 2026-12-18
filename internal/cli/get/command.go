@@ -1,9 +1,13 @@
 package get
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"os/signal"
 	"slices"
 	"strings"
+	"time"
 
 	"pedrohenrique/keymanager/internal/vault"
 
@@ -12,7 +16,7 @@ import (
 )
 
 func CreateGetCommand() *cobra.Command {
-	cmd := newCommand(vault.Load, clipboard.WriteAll)
+	cmd := newCommand(vault.Load, clipboard.WriteAll, clipboard.ReadAll)
 	cmd.ValidArgsFunction = completeServices(vault.ListServices)
 	return cmd
 }
@@ -37,7 +41,13 @@ func completeServices(listServices func() ([]string, error)) cobra.CompletionFun
 	}
 }
 
-func newCommand(load func(string) (vault.Credential, error), copyPassword func(string) error) *cobra.Command {
+func newCommand(
+	load func(string) (vault.Credential, error),
+	copyPassword func(string) error,
+	readClipboard func() (string, error),
+) *cobra.Command {
+	var clearAfter time.Duration
+
 	cmd := &cobra.Command{
 		Use:   "get <service>",
 		Short: "Search credential and copies the password",
@@ -54,9 +64,36 @@ func newCommand(load func(string) (vault.Credential, error), copyPassword func(s
 
 			fmt.Fprintf(cmd.OutOrStdout(), "Service: %s\nLogin:   %s\nSession:  %s\n", cred.Service, cred.Username, cred.Session)
 			fmt.Fprintln(cmd.OutOrStdout(), "-> Password copied to clipboard!")
-			return nil
+
+			if clearAfter <= 0 {
+				return nil
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Clipboard clears in %s (Ctrl+C to clear now)\n", clearAfter)
+
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			return clearIfUnchanged(
+				ctx, clearAfter,
+				cred.Password,
+				readClipboard,
+				copyPassword,
+			)
 		},
 	}
 
+	cmd.Flags().DurationVar(&clearAfter, "clear-after", 30*time.Second, "Clear the clipboard after this time (0 disables)")
 	return cmd
+}
+
+func clearIfUnchanged(ctx context.Context, wait time.Duration, password string,
+	read func() (string, error), write func(string) error) error {
+	select {
+	case <-time.After(wait):
+	case <-ctx.Done():
+	}
+	current, err := read()
+	if err != nil || current != password {
+		return err
+	}
+	return write("")
 }

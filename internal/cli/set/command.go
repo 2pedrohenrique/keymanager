@@ -1,6 +1,8 @@
 package set
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"pedrohenrique/keymanager/internal/vault"
@@ -58,11 +60,29 @@ func promptPassword(cmd *cobra.Command) ([]byte, error) {
 		return nil, fmt.Errorf("a terminal is required to enter the password")
 	}
 
-	fmt.Fprint(cmd.ErrOrStderr(), "Password: ")
-	password, err := term.ReadPassword(int(input.Fd()))
-	fmt.Fprintln(cmd.ErrOrStderr())
-	if err != nil {
-		return nil, fmt.Errorf("read password: %w", err)
+	read := func(label string) ([]byte, error) {
+		fmt.Fprint(cmd.ErrOrStderr(), label)
+		password, err := term.ReadPassword(int(input.Fd()))
+		fmt.Fprintln(cmd.ErrOrStderr())
+		if err != nil {
+			return nil, fmt.Errorf("read password: %w", err)
+		}
+		return password, nil
 	}
-	return password, nil
+	return readConfirmed(read)
+}
+
+func readConfirmed(read func(label string) ([]byte, error)) ([]byte, error) {
+	first, err := read("Password: ")
+	if err != nil {
+		return nil, err
+	}
+	second, err := read("Confirm password: ")
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(first, second) {
+		return nil, errors.New("passwords do not match")
+	}
+	return first, nil
 }

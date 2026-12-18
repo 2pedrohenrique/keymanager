@@ -90,3 +90,53 @@ func TestSetPropagatesPasswordReadError(t *testing.T) {
 		t.Fatalf("expected read error, got %v", err)
 	}
 }
+
+func TestReadConfirmed(t *testing.T) {
+	failure := errors.New("input interrupted")
+	for _, tt := range []struct {
+		name    string
+		confirm string
+		failAt  int
+	}{
+		{name: "matching passwords", confirm: "fake secret"},
+		{name: "different passwords", confirm: "fake SECRET"},
+		{name: "first read fails", failAt: 1},
+		{name: "confirmation fails", failAt: 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			labels := []string{"Password: ", "Confirm password: "}
+			calls := 0
+			got, err := readConfirmed(func(label string) ([]byte, error) {
+				if calls >= len(labels) || label != labels[calls] {
+					t.Fatalf("unexpected prompt %q", label)
+				}
+				calls++
+				if calls == tt.failAt {
+					return nil, failure
+				}
+				if calls == 1 {
+					return []byte("fake secret"), nil
+				}
+				return []byte(tt.confirm), nil
+			})
+			if tt.failAt != 0 {
+				if calls != tt.failAt || !errors.Is(err, failure) || got != nil {
+					t.Fatalf("expected failure at read %d, got %d reads and error %v", tt.failAt, calls, err)
+				}
+				return
+			}
+			if calls != 2 {
+				t.Fatalf("expected two prompts, got %d", calls)
+			}
+			if tt.confirm != "fake secret" {
+				if err == nil || err.Error() != "passwords do not match" || got != nil {
+					t.Fatal("expected mismatch error without a password")
+				}
+				return
+			}
+			if err != nil || string(got) != "fake secret" {
+				t.Fatal("expected confirmed password")
+			}
+		})
+	}
+}
